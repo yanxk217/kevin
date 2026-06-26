@@ -1,0 +1,33 @@
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# 日志控制
+logger:
+  default: warning
+
+# HTTP / 反向代理
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 127.0.0.1
+    - 192.168.0.0/16
+    - 172.16.0.0/12
+    - 10.0.0.0/8
+
+# MQTT（留空，根据需要配置）
+# mqtt:
+#   broker: 192.168.x.x
+#   port: 1883
+
+# 天气集成（和风天气，需API Key）
+# weather:
+#   - platform: heweather
+#     api_key: YOUR_API_KEY

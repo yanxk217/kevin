@@ -1,0 +1,98 @@
+- alias: "小爱→海尔空调控制"
+  description: "小爱Pro控制客厅海尔空调，其他房间空调走米家原生逻辑"
+  trigger:
+    - platform: state
+      entity_id:
+        - sensor.xiaomi_lx06_964a_conversation
+  condition:
+    - condition: template
+      value_template: >
+        {% set s = trigger.to_state.state %}
+        {# 基本过滤：太短、小爱回复、空值 #}
+        {{ s | length >= 2
+           and '好的' not in s
+           and s != 'unknown'
+           and s != ''
+           and '空调' in s
+           and (
+                '客厅' in s
+                or
+                ('卧室' not in s and '厨房' not in s and '书房' not in s
+                 and '主卧' not in s and '儿童' not in s and '老人' not in s
+                 and '客房' not in s and '餐厅' not in s and '阳台' not in s
+                 and '卫生间' not in s and '主卫' not in s and '衣帽' not in s
+                 and '过道' not in s and '临澧' not in s and '西子' not in s)
+              )
+        }}
+  action:
+    - variables:
+        spoken: "{{ trigger.to_state.state }}"
+        ac: "climate.2c37c507ea64_climate"
+        speaker: "{{ trigger.entity_id | replace('sensor.', 'text.') | replace('_conversation', '_execute_text_directive') }}"
+    - choose:
+        - conditions: "{{ '打开空调' in spoken }}"
+          sequence:
+            - service: climate.set_hvac_mode
+              target:
+                entity_id: "{{ ac }}"
+              data:
+                hvac_mode: "cool"
+            - service: climate.set_fan_mode
+              target:
+                entity_id: "{{ ac }}"
+              data:
+                fan_mode: "high"
+            - delay:
+                seconds: 1
+            - service: text.set_value
+              data:
+                value: "好的，打开空调了"
+              target:
+                entity_id: "{{ speaker }}"
+        - conditions: "{{ '关闭空调' in spoken }}"
+          sequence:
+            - service: climate.set_hvac_mode
+              target:
+                entity_id: "{{ ac }}"
+              data:
+                hvac_mode: "off"
+            - delay:
+                seconds: 1
+            - service: text.set_value
+              data:
+                value: "好的，空调关了"
+              target:
+                entity_id: "{{ speaker }}"
+        - conditions: "{{ ('温度' in spoken) and ('打开' not in spoken) and ('关闭' not in spoken) }}"
+          sequence:
+            - if:
+                - condition: template
+                  value_template: "{{ spoken | replace('度','') | regex_findall('(\\\\d+)') | first | int(-1) > 0 }}"
+              then:
+                - service: climate.set_temperature
+                  data:
+                    temperature: "{{ spoken | replace('度','') | regex_findall('(\\\\d+)') | first | int(-1) }}"
+                  target:
+                    entity_id: "{{ ac }}"
+            - delay:
+                seconds: 1
+            - service: text.set_value
+              data:
+                value: "好的，调好了"
+              target:
+                entity_id: "{{ speaker }}"
+        - conditions: "{{ '高风' in spoken or '大风' in spoken }}"
+          sequence:
+            - service: climate.set_fan_mode
+              target:
+                entity_id: "{{ ac }}"
+              data:
+                fan_mode: "high"
+        - conditions: "{{ '低风' in spoken or '小风' in spoken }}"
+          sequence:
+            - service: climate.set_fan_mode
+              target:
+                entity_id: "{{ ac }}"
+              data:
+                fan_mode: "low"
+  mode: restart
